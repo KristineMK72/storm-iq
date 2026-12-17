@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-17T00:07:20Z",
-  "valid": "2026-12-17T01:07:13Z",
+  "updated": "2026-12-17T05:55:18Z",
+  "valid": "2026-12-17T06:55:08Z",
   "model": "HRRR",
-  "run": "20261217_00",
+  "run": "20261217_05",
   "forecastHour": 1,
   "bounds": [
     [
@@ -29,19 +29,19 @@
   "frames": [
     {
       "fxx": 1,
-      "valid": "2026-12-17T01:07:13Z",
+      "valid": "2026-12-17T06:55:08Z",
       "url": "/hrrr/refl.png"
     },
     {
       "fxx": 3,
-      "valid": "2026-12-17T03:07:13Z",
+      "valid": "2026-12-17T08:55:08Z",
       "url": "/hrrr/refl_f03.png"
     },
     {
       "fxx": 6,
-      "valid": "2026-12-17T06:07:13Z",
+      "valid": "2026-12-17T11:55:08Z",
       "url": "/hrrr/refl_f06.png"
     }
   ],
-  "note": "refl unavailable this run; cape unavailable this run; refl kept from previous good run; cape kept from previous good run"
+  "note": "Model guidance only \u2014 not observations or NWS warnings."
 }
