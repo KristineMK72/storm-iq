@@ -104,7 +104,10 @@ export function isDangerousEvent(event?: string): boolean {
     e.includes("warning") &&
     (e.includes("tornado") ||
       e.includes("severe thunderstorm") ||
-      e.includes("flash flood"))
+      e.includes("flash flood") ||
+      e.includes("blizzard") ||
+      e.includes("winter storm") ||
+      e.includes("ice storm"))
   );
 }
 
