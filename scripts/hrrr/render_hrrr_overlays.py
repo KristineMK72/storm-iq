@@ -5,10 +5,16 @@ Storm IQ — HRRR map overlay renderer
 Pulls recent HRRR fields, renders CONUS PNGs, writes manifest.json
 for Leaflet imageOverlay (see docs/HRRR_OVERLAY_API.md).
 
+Layers:
+  - refl  : simulated composite reflectivity
+  - cape  : surface / mixed-layer CAPE
+  - asnow : total accumulated snowfall (model explicit, meters → inches)
+
 Usage:
   python render_hrrr_overlays.py
   python render_hrrr_overlays.py --out ../../public/hrrr --fxx 1
   python render_hrrr_overlays.py --anim-hours 1,3,6
+  python render_hrrr_overlays.py --skip-asnow
 
 Requires: pip install -r requirements.txt
 System: eccodes (for cfgrib) — on macOS: brew install eccodes
@@ -26,6 +32,9 @@ from pathlib import Path
 BOUNDS_LATLON = [[24.2, -125.0], [49.5, -66.5]]
 EXTENT = [-125.0, -66.5, 24.2, 49.5]
 
+# ASNOW is in meters of snow; display as inches (1 m ≈ 39.37 in)
+M_TO_IN = 39.3701
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Render HRRR overlays for Storm IQ")
@@ -41,6 +50,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--dpi", type=int, default=120)
     p.add_argument("--skip-cape", action="store_true")
     p.add_argument("--skip-refl", action="store_true")
+    p.add_argument("--skip-asnow", action="store_true", help="Skip accumulated snowfall layer")
     return p.parse_args()
 
 
@@ -179,6 +189,34 @@ def render_refl(H, out_path: Path, dpi: int) -> bool:
     return False
 
 
+def render_asnow(H, out_path: Path, dpi: int) -> bool:
+    """Total accumulated snowfall (ASNOW). Convert m → inches for display."""
+    import numpy as np
+
+    for search in (":ASNOW:", "ASNOW", ":SNOD:", ":WEASD:"):
+        try:
+            print(f"Loading snowfall search {search!r}...")
+            da = load_field(H, search)
+            vals, lat, lon = field_to_latlon_grid(da)
+            # ASNOW / SNOD are typically meters of snow; WEASD is liquid kg/m² ≈ mm
+            if "WEASD" in search.upper():
+                # rough 10:1 SLR for display only
+                vals_in = np.nan_to_num(vals, nan=0.0) * 0.3937  # mm liquid → inches snow @10:1
+            else:
+                vals_in = np.nan_to_num(vals, nan=0.0) * M_TO_IN
+            # Clip extreme outliers for colormap stability
+            vals_in = np.clip(vals_in, 0, 36)
+            render_conus_png(
+                vals_in, lat, lon, out_path,
+                vmin=0, vmax=12, cmap="Blues",
+                dpi=dpi, title="HRRR ASNOW (in)",
+            )
+            return True
+        except Exception as e:
+            print(f"  snowfall search failed: {e}")
+    return False
+
+
 def main() -> int:
     args = parse_args()
     ensure_deps()
@@ -257,6 +295,17 @@ def main() -> int:
         if not cape_ok:
             note_parts.append("cape unavailable this run")
 
+    if not args.skip_asnow:
+        path = out / "asnow.png"
+        if render_asnow(H, path, args.dpi):
+            layers["asnow"] = {
+                "url": "/hrrr/asnow.png",
+                "opacity": 0.55,
+                "label": "Accumulated snowfall (in)",
+            }
+        else:
+            note_parts.append("asnow unavailable this run")
+
     # Prefer existing PNGs over blank URLs so a bad cycle does not wipe the map
     if "refl" not in layers:
         if (out / "refl.png").is_file() and (out / "refl.png").stat().st_size > 1000:
@@ -272,6 +321,16 @@ def main() -> int:
             note_parts.append("cape kept from previous good run")
         else:
             layers["cape"] = {"url": "", "opacity": 0.45, "label": "MLCAPE"}
+    if "asnow" not in layers:
+        if (out / "asnow.png").is_file() and (out / "asnow.png").stat().st_size > 1000:
+            layers["asnow"] = {
+                "url": "/hrrr/asnow.png",
+                "opacity": 0.55,
+                "label": "Accumulated snowfall (in)",
+            }
+            note_parts.append("asnow kept from previous good run")
+        else:
+            layers["asnow"] = {"url": "", "opacity": 0.55, "label": "Accumulated snowfall (in)"}
 
     for fxx in anim_hours:
         fpath = out / f"refl_f{fxx:02d}.png"
