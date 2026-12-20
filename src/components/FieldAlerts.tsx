@@ -96,7 +96,11 @@ function isPriority(event: string): boolean {
     e.includes("tornado warning") ||
     e.includes("severe thunderstorm warning") ||
     e.includes("flash flood warning") ||
-    (e.includes("warning") && e.includes("tornado"))
+    (e.includes("warning") && e.includes("tornado")) ||
+    e.includes("blizzard warning") ||
+    e.includes("winter storm warning") ||
+    e.includes("ice storm warning") ||
+    (e.includes("warning") && (e.includes("winter") || e.includes("blizzard") || e.includes("ice storm")))
   );
 }
 
@@ -447,8 +451,8 @@ export default function FieldAlerts() {
       )}
 
       <p className="small muted" style={{ marginTop: 10, lineHeight: 1.5 }}>
-        Needs Home base set above. Alerts on new tornado / severe / flash-flood
-        warnings within ~{RADIUS_MI} mi, plus SPC Day 1 and Day 2 Marginal+ risk
+        Needs Home base set above. Alerts on new tornado / severe / flash-flood /
+        winter storm / blizzard / ice storm warnings within ~{RADIUS_MI} mi, plus SPC Day 1 and Day 2 Marginal+ risk
         over your base for advance chase heads-up. Background push works when
         the app is installed and notifications are allowed. Does not replace phone emergency alerts.
       </p>
