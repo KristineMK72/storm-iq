@@ -21,6 +21,8 @@ export type HrrrManifest = {
   layers: {
     refl?: HrrrLayerSpec;
     cape?: HrrrLayerSpec;
+    /** Accumulated snowfall (inches), from HRRR ASNOW */
+    asnow?: HrrrLayerSpec;
   };
   /** Multi-hour refl frames for model animation (optional) */
   frames?: HrrrFrame[];
@@ -40,6 +42,7 @@ export function defaultHrrrManifest(): HrrrManifest {
     layers: {
       refl: { url: "", opacity: 0.55, label: "Simulated reflectivity" },
       cape: { url: "", opacity: 0.45, label: "MLCAPE" },
+      asnow: { url: "", opacity: 0.55, label: "Accumulated snowfall (in)" },
     },
     frames: [],
     note: "HRRR overlay not configured",
