@@ -10,6 +10,22 @@ type Alert = {
   expires?: string;
 };
 
+function isWinterEvent(event: string): boolean {
+  const e = event.toLowerCase();
+  return (
+    e.includes("winter") ||
+    e.includes("blizzard") ||
+    e.includes("ice storm") ||
+    e.includes("freezing") ||
+    e.includes("snow") ||
+    e.includes("wind chill") ||
+    e.includes("lake effect") ||
+    e.includes("hard freeze") ||
+    e.includes("freeze warning") ||
+    e.includes("freeze watch")
+  );
+}
+
 export default function AlertsList() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -65,6 +81,7 @@ export default function AlertsList() {
     if (filter === "watch") return e.includes("watch");
     if (filter === "tornado") return e.includes("tornado");
     if (filter === "tstm") return e.includes("thunderstorm");
+    if (filter === "winter") return isWinterEvent(a.event);
     return true;
   });
 
@@ -88,6 +105,7 @@ export default function AlertsList() {
           ["watch", "Watches"],
           ["tornado", "Tornado"],
           ["tstm", "Thunderstorm"],
+          ["winter", "Winter"],
         ].map(([id, label]) => (
           <button
             key={id}
