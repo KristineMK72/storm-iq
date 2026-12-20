@@ -1,6 +1,6 @@
 # HRRR overlay renderer (Storm IQ)
 
-Generates CONUS PNGs + `manifest.json` for map toggles **HRRR REFL** / **HRRR CAPE**.
+Generates CONUS PNGs + `manifest.json` for map toggles **HRRR REFL** / **HRRR CAPE** / **HRRR SNOW**.
 
 See also: [`docs/HRRR_OVERLAY_API.md`](../../docs/HRRR_OVERLAY_API.md)
 
@@ -11,7 +11,7 @@ See also: [`docs/HRRR_OVERLAY_API.md`](../../docs/HRRR_OVERLAY_API.md)
 3. Click **Run workflow** (leave defaults or set forecast hour)
 4. Wait for the green check (can take several minutes on first download)
 5. Vercel should redeploy from the commit that updates `public/hrrr/`
-6. Hard-refresh the map → enable **HRRR REFL** / **HRRR CAPE**
+6. Hard-refresh the map → enable **HRRR REFL** / **HRRR CAPE** / **HRRR SNOW**
 
 The workflow also runs every 3 hours (UTC). Disable the `schedule:` block in
 `.github/workflows/hrrr-overlays.yml` if you want manual-only.
@@ -28,6 +28,7 @@ pip install -r requirements.txt
 # macOS: brew install eccodes
 # Ubuntu: sudo apt-get install libeccodes-dev
 python render_hrrr_overlays.py
+# Skip snow: python render_hrrr_overlays.py --skip-asnow
 ```
 
 ## Output
@@ -36,6 +37,7 @@ python render_hrrr_overlays.py
 |------|--------|
 | `public/hrrr/refl.png` | Simulated composite reflectivity |
 | `public/hrrr/cape.png` | CAPE field |
+| `public/hrrr/asnow.png` | Accumulated snowfall (inches) |
 | `public/hrrr/manifest.json` | Valid time, bounds, layer URLs |
 
 ## Troubleshooting
