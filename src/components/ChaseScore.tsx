@@ -10,6 +10,18 @@ type LiveTarget = {
   headline?: string;
 };
 
+function isWinterEvent(event: string): boolean {
+  const e = event.toLowerCase();
+  return (
+    e.includes("winter") ||
+    e.includes("blizzard") ||
+    e.includes("ice storm") ||
+    e.includes("freezing rain") ||
+    e.includes("lake effect") ||
+    e.includes("wind chill")
+  );
+}
+
 function scoreFromAlert(event: string, severity?: string, urgency?: string): number {
   const e = (event || "").toLowerCase();
   const s = (severity || "").toLowerCase();
@@ -23,14 +35,30 @@ function scoreFromAlert(event: string, severity?: string, urgency?: string): num
   else if (s === "minor") base = 58;
 
   if (e.includes("tornado")) base = Math.min(99, base + 10);
+  else if (e.includes("blizzard")) base = Math.min(98, base + 9);
+  else if (e.includes("ice storm")) base = Math.min(96, base + 7);
+  else if (e.includes("winter storm warning")) base = Math.min(95, base + 6);
   else if (e.includes("severe thunderstorm")) base = Math.min(96, base + 6);
   else if (e.includes("flash flood")) base = Math.min(93, base + 4);
+  else if (e.includes("winter weather advisory")) base = Math.min(82, Math.max(base, 68) + 2);
+  else if (e.includes("winter storm watch")) base = Math.min(80, Math.max(base, 65) + 2);
   else if (e.includes("warning")) base = Math.min(90, base + 2);
 
   if (u === "immediate") base = Math.min(99, base + 3);
   else if (u === "expected") base = Math.min(97, base + 1);
 
   return Math.round(base);
+}
+
+function eventTypeMetric(event: string): number {
+  const e = event.toLowerCase();
+  if (e.includes("tornado")) return 96;
+  if (e.includes("blizzard")) return 95;
+  if (e.includes("ice storm")) return 92;
+  if (e.includes("winter storm warning")) return 90;
+  if (e.includes("severe thunderstorm")) return 88;
+  if (e.includes("winter weather advisory")) return 72;
+  return 78;
 }
 
 function shortArea(areaDesc?: string): string {
@@ -47,7 +75,9 @@ function getCentroid(geometry: any): [number, number] | null {
   else if (geometry.type === "MultiPolygon") coords = geometry.coordinates?.[0]?.[0] || [];
   else return null;
   if (!coords.length) return null;
-  let lat = 0, lng = 0, n = 0;
+  let lat = 0,
+    lng = 0,
+    n = 0;
   for (const c of coords) {
     if (Array.isArray(c) && c.length >= 2) {
       lng += c[0];
@@ -58,7 +88,12 @@ function getCentroid(geometry: any): [number, number] | null {
   return n ? [lat / n, lng / n] : null;
 }
 
-function isContiguousUS(lat?: number, lng?: number, areaDesc?: string, event?: string): boolean {
+function isContiguousUS(
+  lat?: number,
+  lng?: number,
+  areaDesc?: string,
+  event?: string
+): boolean {
   const e = (event || "").toLowerCase();
   const a = (areaDesc || "").toLowerCase();
 
@@ -89,6 +124,16 @@ function isContiguousUS(lat?: number, lng?: number, areaDesc?: string, event?: s
   return true;
 }
 
+async function fetchFeatures(url: string): Promise<any[]> {
+  const res = await fetch(url, {
+    headers: { Accept: "application/geo+json" },
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data?.features ?? [];
+}
+
 export default function ChaseScore() {
   const [target, setTarget] = useState<LiveTarget | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "empty" | "error">("loading");
@@ -96,16 +141,29 @@ export default function ChaseScore() {
   useEffect(() => {
     async function load() {
       try {
-        const res = await fetch("https://api.weather.gov/alerts/active", {
-          headers: {
-            "User-Agent": "StormIQ (https://storm-iq.vercel.app)",
-            Accept: "application/geo+json",
-          },
-        });
-        if (!res.ok) throw new Error("NWS error");
+        // Targeted pulls first (works better on mobile than full national dump)
+        const batches = await Promise.allSettled([
+          fetchFeatures("https://api.weather.gov/alerts/active?event=Blizzard%20Warning"),
+          fetchFeatures("https://api.weather.gov/alerts/active?event=Winter%20Storm%20Warning"),
+          fetchFeatures("https://api.weather.gov/alerts/active?event=Ice%20Storm%20Warning"),
+          fetchFeatures("https://api.weather.gov/alerts/active?event=Winter%20Weather%20Advisory"),
+          fetchFeatures("https://api.weather.gov/alerts/active?event=Tornado%20Warning"),
+          fetchFeatures("https://api.weather.gov/alerts/active?event=Severe%20Thunderstorm%20Warning"),
+          fetchFeatures("https://api.weather.gov/alerts/active?event=Flash%20Flood%20Warning"),
+          fetchFeatures("https://api.weather.gov/alerts/active?status=actual"),
+        ]);
 
-        const data = await res.json();
-        const features = data?.features ?? [];
+        const seen = new Set<string>();
+        const features: any[] = [];
+        for (const b of batches) {
+          if (b.status !== "fulfilled") continue;
+          for (const f of b.value) {
+            const id = String(f.id || f.properties?.id || "");
+            if (id && seen.has(id)) continue;
+            if (id) seen.add(id);
+            features.push(f);
+          }
+        }
 
         let best: LiveTarget | null = null;
         let bestScore = 0;
@@ -120,6 +178,7 @@ export default function ChaseScore() {
 
           if (!isContiguousUS(center?.[0], center?.[1], p.areaDesc, event)) continue;
 
+          // Skip pure advisories for primary target unless nothing stronger exists later
           const score = scoreFromAlert(event, severity, p.urgency);
 
           if (score > bestScore) {
@@ -153,7 +212,9 @@ export default function ChaseScore() {
     return (
       <div className="card target-card">
         <div className="eyebrow">Primary target</div>
-        <div className="target-name" style={{ opacity: 0.5 }}>Loading live data…</div>
+        <div className="target-name" style={{ opacity: 0.5 }}>
+          Loading live data…
+        </div>
       </div>
     );
   }
@@ -163,7 +224,9 @@ export default function ChaseScore() {
       <div className="card target-card">
         <div className="eyebrow">Primary target · LIVE</div>
         <div className="target-name">No high-impact CONUS alerts</div>
-        <div className="target-meta">All clear or data unavailable · check SPC outlook</div>
+        <div className="target-meta">
+          All clear or data unavailable · check SPC / WPC outlooks
+        </div>
         <div className="score-wrap">
           <div className="score">
             <b>—</b>
@@ -174,12 +237,21 @@ export default function ChaseScore() {
     );
   }
 
+  const winter = isWinterEvent(target.event);
   const metrics = [
-    ["Severity", target.severity === "Extreme" ? 98 : target.severity === "Severe" ? 88 : 68],
-    ["Event type", target.event.toLowerCase().includes("tornado") ? 96 : 78],
+    [
+      "Severity",
+      target.severity === "Extreme" ? 98 : target.severity === "Severe" ? 88 : 68,
+    ],
+    ["Event type", eventTypeMetric(target.event)],
     ["Urgency", target.urgency === "Immediate" ? 92 : 75],
-    ["Coverage", 72],
+    ["Coverage", winter ? 80 : 72],
   ];
+
+  const shortEvent = target.event
+    .replace(/ Warning$/i, "")
+    .replace(/ Watch$/i, "")
+    .replace(/ Advisory$/i, "");
 
   return (
     <div className="card target-card">
@@ -209,24 +281,30 @@ export default function ChaseScore() {
         </div>
       </div>
 
-      <div className="kpis" style={{ marginTop: 22 }}>
+      <div
+        className="kpis"
+        style={{
+          marginTop: 22,
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: 12,
+        }}
+      >
         <div className="kpi">
-          <span>Event</span>
-          <b style={{ fontSize: 15 }}>
-            {target.event.replace(" Warning", "").replace(" Watch", "")}
-          </b>
+          <span style={{ display: "block", fontSize: 11, color: "var(--muted)" }}>Event</span>
+          <b style={{ fontSize: 15, display: "block" }}>{shortEvent}</b>
         </div>
         <div className="kpi">
-          <span>Severity</span>
-          <b style={{ fontSize: 15 }}>{target.severity}</b>
+          <span style={{ display: "block", fontSize: 11, color: "var(--muted)" }}>Severity</span>
+          <b style={{ fontSize: 15, display: "block" }}>{target.severity}</b>
         </div>
         <div className="kpi">
-          <span>Urgency</span>
-          <b style={{ fontSize: 15 }}>{target.urgency || "—"}</b>
+          <span style={{ display: "block", fontSize: 11, color: "var(--muted)" }}>Urgency</span>
+          <b style={{ fontSize: 15, display: "block" }}>{target.urgency || "—"}</b>
         </div>
         <div className="kpi">
-          <span>Source</span>
-          <b style={{ fontSize: 15 }}>NWS</b>
+          <span style={{ display: "block", fontSize: 11, color: "var(--muted)" }}>Source</span>
+          <b style={{ fontSize: 15, display: "block" }}>NWS</b>
         </div>
       </div>
     </div>
