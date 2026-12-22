@@ -1,0 +1,20 @@
+---
+import Layout from "../layouts/Layout.astro";
+import RoadConditionsMap from "../components/RoadConditionsMap";
+---
+
+<Layout
+  title="Storm IQ | Roads"
+  description="Minnesota 511 road conditions, closures, and incidents for safer travel around home base."
+>
+  <div class="page-head">
+    <div class="eyebrow">Travel · MnDOT 511</div>
+    <h1>ROADS</h1>
+    <p>
+      Live Minnesota 511 events near home base — closures, restrictions, roadwork,
+      and incidents. Pair with winter alerts before you leave.
+    </p>
+  </div>
+
+  <RoadConditionsMap client:only="react" />
+</Layout>
