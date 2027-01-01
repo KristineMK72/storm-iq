@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-31T23:38:29Z",
-  "valid": "2027-01-01T00:38:24Z",
+  "updated": "2027-01-01T06:57:52Z",
+  "valid": "2027-01-01T07:57:41Z",
   "model": "HRRR",
-  "run": "20261231_23",
+  "run": "20270101_06",
   "forecastHour": 1,
   "bounds": [
     [
@@ -26,7 +26,7 @@
       "label": "Surface/mixed CAPE"
     },
     "asnow": {
-      "url": "",
+      "url": "/hrrr/asnow.png",
       "opacity": 0.55,
       "label": "Accumulated snowfall (in)"
     }
@@ -34,19 +34,19 @@
   "frames": [
     {
       "fxx": 1,
-      "valid": "2027-01-01T00:38:24Z",
+      "valid": "2027-01-01T07:57:41Z",
       "url": "/hrrr/refl.png"
     },
     {
       "fxx": 3,
-      "valid": "2027-01-01T02:38:24Z",
+      "valid": "2027-01-01T09:57:41Z",
       "url": "/hrrr/refl_f03.png"
     },
     {
       "fxx": 6,
-      "valid": "2027-01-01T05:38:24Z",
+      "valid": "2027-01-01T12:57:41Z",
       "url": "/hrrr/refl_f06.png"
     }
   ],
-  "note": "refl unavailable this run; cape unavailable this run; asnow unavailable this run; refl kept from previous good run; cape kept from previous good run"
+  "note": "Model guidance only \u2014 not observations or NWS warnings."
 }
